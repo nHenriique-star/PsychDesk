@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>PsychDesk — Sistema Clínico</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg"/>
+  <link rel="stylesheet" href="css/style.css"/>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+
+<div class="toast-container" id="toast-container"></div>
+<div class="sidebar-overlay" onclick="closeSidebar()"></div>
+
+<!-- ════ AUTH ════ -->
+<div id="auth-screen" class="auth-wrap">
+  <div class="auth-box">
+    <div style="display:flex;align-items:center;gap:11px;margin-bottom:28px">
+      <div class="logo-cross"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></div>
+      <div><div style="font-size:18px;font-weight:600;color:var(--text)">PsychDesk</div><div style="font-size:10px;color:var(--hint);text-transform:uppercase;letter-spacing:.04em">Sistema Clínico</div></div>
+    </div>
+    <div id="login-form">
+      <div style="font-size:16px;font-weight:600;margin-bottom:4px">Bem-vindo de volta</div>
+      <div style="font-size:12.5px;color:var(--muted);margin-bottom:20px">Entra na tua conta para continuar</div>
+      <div class="auth-error" id="login-error"></div>
+      <form onsubmit="handleLogin(event)">
+        <div class="form-group"><label>Email</label><input type="email" name="email" placeholder="o.teu@email.com" required/></div>
+        <div class="form-group"><label>Palavra-passe</label><input type="password" name="password" placeholder="••••••••" required/></div>
+        <button type="submit" class="btn btn-primary" style="width:100%;justify-content:center;padding:10px">Entrar</button>
+      </form>
+      <div class="auth-toggle">Não tens conta? <a onclick="toggleAuthMode('signup')">Criar conta</a></div>
+    </div>
+    <div id="signup-form" style="display:none">
+      <div style="font-size:16px;font-weight:600;margin-bottom:4px">Criar conta</div>
+      <div style="font-size:12.5px;color:var(--muted);margin-bottom:20px">Regista-te para começar</div>
+      <div class="auth-error" id="signup-error"></div>
+      <form onsubmit="handleSignup(event)">
+        <div class="form-group"><label>Email profissional</label><input type="email" name="su-email" placeholder="o.teu@email.com" required/></div>
+        <div class="form-group"><label>Palavra-passe (mín. 6 caracteres)</label><input type="password" name="su-password" placeholder="••••••••" required minlength="6"/></div>
+        <button type="submit" class="btn btn-primary" style="width:100%;justify-content:center;padding:10px">Criar conta</button>
+      </form>
+      <div class="auth-toggle">Já tens conta? <a onclick="toggleAuthMode('login')">Entrar</a></div>
+    </div>
+  </div>
+</div>
+
+<!-- ════ DASHBOARD ════ -->
+<div id="app-screen" class="shell" style="display:none">
+
+  <aside class="sidebar">
+    <div class="logo-area">
+      <div class="logo-cross"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></div>
+      <div><div class="logo-name">PsychDesk</div><div class="logo-sub">Sistema Clínico</div></div>
+    </div>
+    <nav class="nav">
+      <div class="nav-label">Painel</div>
+      <button class="nav-item active" data-tab="visao" data-label="Visão Geral"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>Visão Geral</button>
+      <div class="nav-label">Clínica</div>
+      <button class="nav-item" data-tab="clientes" data-label="Pacientes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>Pacientes</button>
+      <button class="nav-item" data-tab="ficha" data-label="Ficha do Paciente"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>Ficha do Paciente</button>
+      <button class="nav-item" data-tab="agenda" data-label="Agenda"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>Agenda</button>
+      <button class="nav-item" data-tab="notas" data-label="Notas Clínicas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>Notas Clínicas</button>
+      <div class="nav-label">Gestão</div>
+      <button class="nav-item" data-tab="faturacao" data-label="Faturação"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>Faturação</button>
+      <button class="nav-item" data-tab="evolucao" data-label="Evolução Clínica"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>Evolução Clínica</button>
+      <button class="nav-item" data-tab="mensagens" data-label="Mensagens"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>Mensagens</button>
+      <div class="nav-label">Conta</div>
+      <button class="nav-item" onclick="signOut()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>Sair</button>
+    </nav>
+    <div class="sidebar-user">
+      <div class="user-av sidebar-user-av">?</div>
+      <div><div class="user-name sidebar-user-name">—</div><div class="user-role">Psicólogo(a) Clínico(a)</div></div>
+    </div>
+  </aside>
+
+  <div class="main">
+    <header class="topbar">
+      <div class="topbar-left">
+        <button class="btn-icon menu-toggle" onclick="toggleSidebar()" style="display:none"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg></button>
+        <span class="breadcrumb hide-mobile">PsychDesk /</span>
+        <span class="page-title" id="page-title">Visão Geral</span>
+      </div>
+      <div class="topbar-right">
+        <span class="topbar-date" id="today-date"></span>
+        <button class="btn-icon" onclick="toggleDarkMode()" title="Modo escuro"><span id="dark-icon">🌙</span></button>
+        <button class="btn btn-ghost hide-mobile" onclick="abrirModalSessao()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>Nova Sessão</button>
+        <button class="btn btn-primary" onclick="abrirModalPaciente()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg><span class="hide-mobile">Novo Paciente</span><span style="display:none" class="show-mobile">+</span></button>
+      </div>
+    </header>
+
+    <div class="content-area">
+
+      <!-- ══ VISÃO GERAL ══ -->
+      <div id="visao" class="tab-panel active">
+        <div class="g4" style="margin-bottom:16px">
+          <div class="stat stat-blue"><div class="stat-label">Pacientes Ativos</div><div class="stat-value" id="stat-pacientes">—</div></div>
+          <div class="stat stat-teal"><div class="stat-label">Sessões Esta Semana</div><div class="stat-value" id="stat-sessoes">—</div></div>
+          <div class="stat stat-amber"><div class="stat-label">Receita do Mês</div><div class="stat-value" id="stat-receita">—</div></div>
+          <div class="stat stat-red"><div class="stat-label">Pendente Cobrança</div><div class="stat-value" id="stat-pendente">—</div></div>
+        </div>
+        <div class="g2" style="margin-bottom:16px">
+          <div class="card">
+            <div class="card-header"><span class="card-title">Receita Mensal (€)</span></div>
+            <div class="card-body"><div class="chart-wrap" style="height:160px"><canvas id="chart-receita"></canvas></div></div>
+          </div>
+          <div class="card">
+            <div class="card-header"><span class="card-title">Sessões por Mês</span></div>
+            <div class="card-body"><div class="chart-wrap" style="height:160px"><canvas id="chart-sessoes"></canvas></div></div>
+          </div>
+        </div>
+        <div class="g2">
+          <div class="card">
+            <div class="card-header"><span class="card-title">Agenda de Hoje</span><button class="btn btn-ghost btn-sm" onclick="switchTab('agenda')">Ver calendário →</button></div>
+            <div class="card-flush" id="agenda-hoje-list"><div class="loading"><div class="spinner"></div></div></div>
+          </div>
+          <div class="card">
+            <div class="card-header"><span class="card-title">Alertas</span></div>
+            <div class="card-body" id="alertas-list"><div class="loading"><div class="spinner"></div></div></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ══ PACIENTES ══ -->
+      <div id="clientes" class="tab-panel">
+        <div class="card">
+          <div class="card-header">
+            <span class="card-title">Registo de Pacientes</span>
+            <div style="display:flex;gap:8px;align-items:center">
+              <input type="text" placeholder="Pesquisar…" style="width:180px;padding:6px 10px;font-size:12.5px" oninput="onSearchClientes(this.value)" class="hide-mobile"/>
+              <button class="btn btn-primary btn-sm" onclick="abrirModalPaciente()">+ Novo Paciente</button>
+            </div>
+          </div>
+          <div class="card-flush">
+            <table>
+              <thead><tr><th>Paciente</th><th>Idade</th><th class="hide-mobile">Diagnóstico</th><th>Sessões</th><th>Estado</th><th>Ações</th></tr></thead>
+              <tbody id="clientes-tbody"><tr><td colspan="6"><div class="loading"><div class="spinner"></div></div></td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- ══ FICHA ══ -->
+      <div id="ficha" class="tab-panel">
+        <div style="display:flex;align-items:center;gap:14px;margin-bottom:18px;flex-wrap:wrap">
+          <div class="av" id="ficha-av" style="width:48px;height:48px;font-size:15px;font-weight:600">?</div>
+          <div style="flex:1;min-width:180px">
+            <div style="font-size:18px;font-weight:600" id="ficha-nome">—</div>
+            <div style="font-size:11.5px;color:var(--hint);margin-top:3px;font-family:var(--mono)" id="ficha-id">—</div>
+          </div>
+          <button class="btn btn-ghost" id="btn-editar-ficha">Editar</button>
+          <button class="btn btn-ghost" onclick="abrirModalNota()">+ Nota</button>
+          <button class="btn btn-primary" onclick="abrirModalSessao()">+ Sessão</button>
+        </div>
+        <div class="g2" style="gap:16px">
+          <div style="display:flex;flex-direction:column;gap:14px">
+            <div class="card">
+              <div class="card-header"><span class="card-title">Identificação</span></div>
+              <div class="card-body">
+                <div class="g2" style="gap:0 18px">
+                  <div class="f-group"><div class="f-label">Data de Nascimento</div><div class="f-value" id="ficha-nasc">—</div></div>
+                  <div class="f-group"><div class="f-label">Idade</div><div class="f-value" id="ficha-idade">—</div></div>
+                  <div class="f-group"><div class="f-label">Telemóvel</div><div class="f-value" id="ficha-tel">—</div></div>
+                  <div class="f-group"><div class="f-label">Email</div><div class="f-value" id="ficha-email">—</div></div>
+                  <div class="f-group" style="grid-column:1/-1"><div class="f-label">Morada</div><div class="f-value" id="ficha-morada">—</div></div>
+                  <div class="f-group"><div class="f-label">Profissão</div><div class="f-value" id="ficha-prof">—</div></div>
+                  <div class="f-group"><div class="f-label">Estado Civil</div><div class="f-value" id="ficha-ecivil">—</div></div>
+                  <div class="f-group"><div class="f-label">NIF</div><div class="f-value" id="ficha-nif">—</div></div>
+                  <div class="f-group" style="grid-column:1/-1"><div class="f-label">Contacto Emergência</div><div class="f-value" id="ficha-emerg">—</div></div>
+                </div>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-header"><span class="card-title">Registo Clínico</span></div>
+              <div class="card-body">
+                <div class="f-group"><div class="f-label">Motivo de Consulta</div><div class="f-value" id="ficha-motivo">—</div></div>
+                <div class="f-group"><div class="f-label">Diagnóstico (CID-10)</div><div class="f-value" id="ficha-diag">—</div></div>
+                <div class="f-group"><div class="f-label">Medicação Atual</div><div class="f-value" id="ficha-medicacao">—</div></div>
+                <div class="f-group"><div class="f-label">Abordagem Terapêutica</div><div class="f-value" id="ficha-abordagem">—</div></div>
+                <div class="f-group" style="margin-bottom:0"><div class="f-label">Antecedentes</div><div class="f-value" id="ficha-antecedentes">—</div></div>
+              </div>
+            </div>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:14px">
+            <div class="card">
+              <div class="card-header"><span class="card-title">Objetivos Terapêuticos</span></div>
+              <div class="card-body" id="ficha-objetivos-list"><div class="loading"><div class="spinner"></div></div></div>
+            </div>
+            <div class="card">
+              <div class="card-header"><span class="card-title">Histórico de Sessões</span></div>
+              <div class="card-flush" id="ficha-sessoes-list"><div class="loading"><div class="spinner"></div></div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ══ AGENDA ══ -->
+      <div id="agenda" class="tab-panel">
+        <div class="g2" style="gap:16px">
+          <div class="card">
+            <div class="card-header">
+              <div class="cal-nav" style="width:100%;margin:0">
+                <span class="cal-month-label" id="cal-month-label">—</span>
+                <div style="display:flex;gap:6px">
+                  <button class="btn btn-ghost btn-sm" onclick="navCal(-1)">←</button>
+                  <button class="btn btn-ghost btn-sm" onclick="calData=new Date();loadCalendario()">Hoje</button>
+                  <button class="btn btn-ghost btn-sm" onclick="navCal(1)">→</button>
+                  <button class="btn btn-primary btn-sm" onclick="abrirModalSessao()">+ Sessão</button>
+                </div>
+              </div>
+            </div>
+            <div class="card-body" style="padding-top:12px">
+              <div class="cal-grid" style="margin-bottom:8px">
+                <div class="cal-header-cell">Seg</div><div class="cal-header-cell">Ter</div>
+                <div class="cal-header-cell">Qua</div><div class="cal-header-cell">Qui</div>
+                <div class="cal-header-cell">Sex</div><div class="cal-header-cell">Sáb</div>
+                <div class="cal-header-cell">Dom</div>
+              </div>
+              <div class="cal-grid" id="cal-grid"></div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-header"><span class="card-title" id="agenda-dia-label">Sessões do dia</span></div>
+            <div class="card-flush" id="agenda-dia-list"><div class="loading"><div class="spinner"></div></div></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ══ NOTAS ══ -->
+      <div id="notas" class="tab-panel">
+        <div class="card">
+          <div class="card-header"><span class="card-title">Notas de Sessão</span><button class="btn btn-primary btn-sm" onclick="abrirModalNota()">+ Nova nota</button></div>
+          <div class="card-flush" id="notas-list"><div class="loading"><div class="spinner"></div></div></div>
+        </div>
+      </div>
+
+      <!-- ══ FATURAÇÃO ══ -->
+      <div id="faturacao" class="tab-panel">
+        <div class="g3" style="margin-bottom:16px">
+          <div class="stat stat-teal"><div class="stat-label">Recebido</div><div class="stat-value" id="fat-recebido">—</div></div>
+          <div class="stat stat-amber"><div class="stat-label">Pendente</div><div class="stat-value" id="fat-pendente">—</div></div>
+          <div class="stat stat-blue"><div class="stat-label">Total Emitido</div><div class="stat-value" id="fat-total">—</div></div>
+        </div>
+        <div class="card">
+          <div class="card-header">
+            <span class="card-title">Histórico de Faturação</span>
+            <div style="display:flex;gap:6px">
+              <button class="btn btn-ghost btn-sm" onclick="exportarPDF()">Exportar PDF</button>
+              <button class="btn btn-primary btn-sm" onclick="abrirModalFatura()">+ Nova fatura</button>
+            </div>
+          </div>
+          <div class="card-flush">
+            <table>
+              <thead><tr><th>Paciente</th><th class="hide-mobile">Data</th><th class="hide-mobile">Descrição</th><th>Valor</th><th>Estado</th><th>Ações</th></tr></thead>
+              <tbody id="faturas-list"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- ══ EVOLUÇÃO ══ -->
+      <div id="evolucao" class="tab-panel">
+        <div class="card">
+          <div class="card-header"><span class="card-title">Progresso por Paciente</span></div>
+          <div class="card-flush" id="evolucao-list"><div class="loading"><div class="spinner"></div></div></div>
+        </div>
+      </div>
+
+      <!-- ══ MENSAGENS ══ -->
+      <div id="mensagens" class="tab-panel">
+        <div class="g2">
+          <div class="card">
+            <div class="card-header"><span class="card-title">Conversas</span></div>
+            <div class="card-flush" id="mensagens-threads"><div class="loading"><div class="spinner"></div></div></div>
+          </div>
+          <div class="card">
+            <div class="card-header"><span class="card-title" id="msg-conversa-nome">Seleciona uma conversa</span></div>
+            <div class="card-body" style="display:flex;flex-direction:column;min-height:340px">
+              <div id="msg-conversa-body" style="flex:1;overflow-y:auto;margin-bottom:12px"><div class="empty"><p>Seleciona um paciente.</p></div></div>
+              <div style="display:flex;gap:8px">
+                <input type="text" id="msg-input" placeholder="Escreve uma mensagem…" style="flex:1;padding:8px 12px;font-size:13px"/>
+                <button class="btn btn-primary" onclick="enviarMensagem()">Enviar</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- ════ MODAIS ════ -->
+
+<!-- Paciente -->
+<div class="modal-overlay" id="modal-paciente">
+  <div class="modal" style="max-width:700px">
+    <div class="modal-header"><span class="modal-title" id="modal-pac-title">Novo Paciente</span><button class="modal-close" onclick="fecharModalPaciente()">×</button></div>
+    <div class="modal-body">
+      <form id="form-paciente" onsubmit="salvarPaciente(event)">
+        <div class="form-section">Identificação</div>
+        <div class="form-row col2"><div><label>Nome completo *</label><input name="nome" required placeholder="Maria Silva"/></div><div><label>Data de nascimento</label><input name="data_nasc" type="date"/></div></div>
+        <div class="form-row col3">
+          <div><label>Género</label><select name="genero"><option value="">—</option><option>Feminino</option><option>Masculino</option><option>Não-binário</option><option>Prefere não dizer</option></select></div>
+          <div><label>Estado civil</label><select name="estado_civil"><option value="">—</option><option>Solteiro/a</option><option>Casado/a</option><option>União de facto</option><option>Divorciado/a</option><option>Viúvo/a</option></select></div>
+          <div><label>NIF</label><input name="nif" placeholder="123 456 789"/></div>
+        </div>
+        <div class="form-row col2">
+          <div><label>Profissão</label><input name="profissao" placeholder="Designer"/></div>
+          <div><label>Estado do processo</label><select name="estado"><option value="ativo">Ativo</option><option value="pausa">Em pausa</option><option value="alta">Alta clínica</option><option value="inativo">Inativo</option></select></div>
+        </div>
+        <div class="form-section">Contacto</div>
+        <div class="form-row col2"><div><label>Telemóvel</label><input name="telemovel" placeholder="912 345 678"/></div><div><label>Email</label><input name="email" type="email" placeholder="paciente@email.com"/></div></div>
+        <div class="form-row"><div><label>Morada</label><input name="morada" placeholder="Rua das Flores, 42, Porto"/></div></div>
+        <div class="form-row col2"><div><label>Contacto emergência — Nome</label><input name="contacto_emerg_nome" placeholder="João Silva (pai)"/></div><div><label>Contacto emergência — Tel.</label><input name="contacto_emerg_tel" placeholder="963 111 222"/></div></div>
+        <div class="form-section">Informação Clínica</div>
+        <div class="form-row"><div><label>Motivo de consulta</label><textarea name="motivo" rows="2" placeholder="Descreve o motivo…"></textarea></div></div>
+        <div class="form-row col2"><div><label>Diagnóstico</label><input name="diagnostico" placeholder="Perturbação de ansiedade generalizada"/></div><div><label>Código CID-10</label><input name="cid10" placeholder="F41.1"/></div></div>
+        <div class="form-row"><div><label>Medicação atual</label><input name="medicacao" placeholder="Sertralina 50mg…"/></div></div>
+        <div class="form-row"><div><label>Abordagem terapêutica</label><input name="abordagem" placeholder="TCC"/></div></div>
+        <div class="form-row"><div><label>Antecedentes relevantes</label><textarea name="antecedentes" rows="2" placeholder="Historial clínico…"></textarea></div></div>
+        <div class="modal-footer" style="padding:0;margin-top:4px"><button type="button" class="btn btn-ghost" onclick="fecharModalPaciente()">Cancelar</button><button type="submit" class="btn btn-primary">Guardar paciente</button></div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- Sessão -->
+<div class="modal-overlay" id="modal-sessao">
+  <div class="modal" style="max-width:480px">
+    <div class="modal-header"><span class="modal-title">Agendar Sessão</span><button class="modal-close" onclick="document.getElementById('modal-sessao').classList.remove('open')">×</button></div>
+    <div class="modal-body">
+      <form id="form-sessao" onsubmit="salvarSessao(event)">
+        <div class="form-row"><div><label>Paciente *</label><select id="sess-paciente-id" name="sess-paciente-id" required><option value="">A carregar…</option></select></div></div>
+        <div class="form-row col2">
+          <div><label>Data e hora *</label><input id="sess-data-hora" name="sess-data-hora" type="datetime-local" required/></div>
+          <div><label>Duração</label><select id="sess-duracao" name="sess-duracao"><option value="50">50 min</option><option value="60">60 min</option><option value="90">90 min</option><option value="30">30 min</option></select></div>
+        </div>
+        <div class="form-row col2">
+          <div><label>Modalidade</label><select id="sess-modalidade" name="sess-modalidade"><option value="presencial">Presencial</option><option value="online">Online</option></select></div>
+          <div><label>Tipo</label><select id="sess-tipo" name="sess-tipo"><option value="sessao">Sessão regular</option><option value="primeira_consulta">1.ª Consulta</option><option value="avaliacao">Avaliação</option></select></div>
+        </div>
+        <div class="form-row"><div><label>Estado</label><select id="sess-estado" name="sess-estado"><option value="agendada">Agendada</option><option value="confirmada">Confirmada</option></select></div></div>
+        <div style="background:var(--panel);border-radius:var(--r);padding:14px;margin-top:4px">
+          <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px"><input type="checkbox" id="sess-criar-fatura" style="width:auto"/><label for="sess-criar-fatura" style="text-transform:none;letter-spacing:0;font-size:13px;color:var(--text);cursor:pointer;margin:0">Criar fatura automaticamente</label></div>
+          <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px"><input type="checkbox" id="sess-lembrete" style="width:auto"/><label for="sess-lembrete" style="text-transform:none;letter-spacing:0;font-size:13px;color:var(--text);cursor:pointer;margin:0">Enviar lembrete por email ao paciente</label></div>
+          <div><label>Valor da sessão (€)</label><input id="sess-valor" name="sess-valor" type="number" step="0.01" placeholder="80.00"/></div>
+        </div>
+        <div class="modal-footer" style="padding:0;margin-top:16px"><button type="button" class="btn btn-ghost" onclick="document.getElementById('modal-sessao').classList.remove('open')">Cancelar</button><button type="submit" class="btn btn-primary">Agendar sessão</button></div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- Nota -->
+<div class="modal-overlay" id="modal-nota">
+  <div class="modal" style="max-width:520px">
+    <div class="modal-header"><span class="modal-title">Nova Nota Clínica</span><button class="modal-close" onclick="document.getElementById('modal-nota').classList.remove('open')">×</button></div>
+    <div class="modal-body">
+      <form onsubmit="salvarNota(event)">
+        <div class="form-row"><div><label>Paciente *</label><select id="nota-paciente-id" name="nota-paciente-id" required><option value="">Seleciona…</option></select></div></div>
+        <div class="form-row"><div><label>Nota de sessão *</label><textarea id="nota-conteudo" name="nota-conteudo" rows="6" required placeholder="Regista observações clínicas, evolução, técnicas utilizadas, tarefas para casa…"></textarea></div></div>
+        <div class="form-row"><div><label>Tags (separadas por vírgula)</label><input name="nota-tags" placeholder="TCC, Regulação emocional"/></div></div>
+        <div class="modal-footer" style="padding:0;margin-top:4px"><button type="button" class="btn btn-ghost" onclick="document.getElementById('modal-nota').classList.remove('open')">Cancelar</button><button type="submit" class="btn btn-primary">Guardar nota</button></div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- Fatura -->
+<div class="modal-overlay" id="modal-fatura">
+  <div class="modal" style="max-width:460px">
+    <div class="modal-header"><span class="modal-title">Nova Fatura</span><button class="modal-close" onclick="document.getElementById('modal-fatura').classList.remove('open')">×</button></div>
+    <div class="modal-body">
+      <form onsubmit="salvarFatura(event)">
+        <div class="form-row"><div><label>Paciente *</label><select id="fat-paciente-id" name="fat-paciente-id" required><option value="">Seleciona…</option></select></div></div>
+        <div class="form-row col2"><div><label>Valor (€) *</label><input id="fat-valor" name="fat-valor" type="number" step="0.01" required placeholder="80.00"/></div><div><label>Data *</label><input id="fat-data" name="fat-data" type="date" required/></div></div>
+        <div class="form-row"><div><label>Descrição</label><input name="fat-descricao" placeholder="Sessão #12"/></div></div>
+        <div class="form-row col2">
+          <div><label>Estado</label><select id="fat-estado" name="fat-estado"><option value="pendente">Pendente</option><option value="pago">Pago</option></select></div>
+          <div><label>Método</label><select id="fat-metodo" name="fat-metodo"><option value="">—</option><option value="mbway">MBWay</option><option value="mb">Multibanco</option><option value="transferencia">Transferência</option><option value="numerario">Numerário</option></select></div>
+        </div>
+        <div class="modal-footer" style="padding:0;margin-top:4px"><button type="button" class="btn btn-ghost" onclick="document.getElementById('modal-fatura').classList.remove('open')">Cancelar</button><button type="submit" class="btn btn-primary">Guardar</button></div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- Objetivo -->
+<div class="modal-overlay" id="modal-objetivo">
+  <div class="modal" style="max-width:400px">
+    <div class="modal-header"><span class="modal-title">Objetivo Terapêutico</span><button class="modal-close" onclick="document.getElementById('modal-objetivo').classList.remove('open')">×</button></div>
+    <div class="modal-body">
+      <form onsubmit="salvarObjetivo(event)">
+        <input type="hidden" id="obj-id"/><input type="hidden" id="obj-paciente-id"/>
+        <div class="form-row"><div><label>Descrição *</label><input id="obj-descricao" required placeholder="Reduzir episódios de ansiedade noturna"/></div></div>
+        <div class="form-row"><div>
+          <label>Progresso: <span id="obj-prog-display">0%</span></label>
+          <input id="obj-progresso" type="range" min="0" max="100" value="0" style="width:100%;padding:0;border:none;background:none;box-shadow:none;margin-top:6px"/>
+        </div></div>
+        <div class="modal-footer" style="padding:0;margin-top:4px"><button type="button" class="btn btn-ghost" onclick="document.getElementById('modal-objetivo').classList.remove('open')">Cancelar</button><button type="submit" class="btn btn-primary">Guardar</button></div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<script>
+document.querySelectorAll('.modal-overlay').forEach(o=>o.addEventListener('click',e=>{if(e.target===o)o.classList.remove('open');}));
+</script>
+<script src="js/supabase.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
